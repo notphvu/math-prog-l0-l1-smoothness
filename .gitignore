@@ -1,0 +1,11 @@
+.DS_Store
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.py[cod]
+*.aux
+*.log
+*.out
+
+/lectures/
+/project/2410.10800v3.pdf

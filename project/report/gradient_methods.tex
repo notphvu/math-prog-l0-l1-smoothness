@@ -1,0 +1,490 @@
+% Сборка из каталога project/report: tectonic -o gradient_methods.tex
+% Для XeLaTeX нужны два прохода. Рисунки хранятся по порядку в figures.pdf.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=33mm,top=36mm,bottom=41mm,footskip=14mm]{geometry}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{fontspec}
+\setmainfont{cmunrm.otf}[ItalicFont=cmunti.otf,BoldFont=cmunbx.otf,BoldItalicFont=cmunbi.otf]
+\usepackage[english,russian]{babel}
+\usepackage{graphicx,booktabs,caption}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={Градиентный спуск при (L0, L1)-гладкости},
+            pdfauthor={Ву Чи Фук},pdfsubject={Введение в математическое программирование и невыпуклую оптимизацию}}
+\DeclareMathSizes{12}{10.95}{8}{6}
+\numberwithin{equation}{section}
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\captionsetup{font=small,labelfont=normalfont,labelsep=period,skip=5pt,hypcap=false}
+\theoremstyle{definition}
+\newtheorem{definition}{Определение}[section]
+\theoremstyle{plain}
+\newtheorem{theorem}{Теорема}[section]
+\newtheorem{prop}{Утверждение}[section]
+\newcommand{\R}{\mathbb R}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\inner}[2]{\langle #1,#2\rangle}
+\newcommand{\pair}{(L_0,L_1)}
+\newcommand{\opt}{f^*}
+\newcommand{\lstep}{\eta^{*}}
+\newcommand{\fig}[3]{%
+  \begin{minipage}{\linewidth}
+    \centering\includegraphics[page=#1,width=#2\linewidth]{figures.pdf}
+    \captionof{figure}{#3}
+  \end{minipage}}
+\setlength{\emergencystretch}{1.2em}
+\raggedbottom
+
+\title{Градиентный спуск при \scalebox{1.55}{\normalsize $(L_0,L_1)$}-гладкости}
+\author{Ву Чи Фук\\[2pt]\normalsize Группа М05-501в}
+\date{\normalsize Проект по курсу «Введение в математическое программирование\\
+и невыпуклую оптимизацию»\\[5pt]2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Рассматривается градиентный метод Ванкова и соавторов для функций,
+у которых норма гессиана ограничена линейной функцией нормы градиента.
+Из верхней оценки приращения функции выводится логарифмический шаг.
+Для взвешенной суммы четвёртых степеней предложено пересчитывать
+параметры гладкости на каждой итерации. Для этого правила доказано
+геометрическое убывание невязки. В численных экспериментах метод
+сравнивается с градиентным спуском с постоянным шагом и методом
+Поляка. На невыпуклой задаче исследуется зависимость числа итераций
+и предельной точки от начального приближения.
+\end{abstract}
+
+\noindent\textbf{Ключевые слова.} Обобщённая гладкость, градиентный спуск,
+шаг Поляка, отсечение градиента, невыпуклая оптимизация.
+
+\section{Введение}
+Рассмотрим задачу минимизации без ограничений
+\begin{equation}\label{eq:task}
+    \opt=\min_{x\in\R^d} f(x).
+\end{equation}
+Пусть $f\in C^2(\R^d)$ и минимум достигается в точке $x^*$.
+Для векторов будем использовать евклидову норму, для матриц~--- спектральную.
+
+\begin{definition}[\cite{vankov}, определение 2.1]
+Функция $f$ называется $\pair$-гладкой, если для некоторых
+$L_0,L_1\ge 0$ выполнено
+\begin{equation}\label{eq:smooth}
+    \norm{\nabla^2 f(x)}\le L_0+L_1\norm{\nabla f(x)}
+    \qquad \forall x\in\R^d.
+\end{equation}
+\end{definition}
+
+При $L_1=0$ условие \eqref{eq:smooth} означает липшицевость градиента.
+При $L_1>0$ оно допускает неограниченную кривизну. Так, для
+$f(x)=x^4/4$ имеем $f''(x)=3x^2\le 4+|x|^3=4+|f'(x)|$.
+
+Связь кривизны с нормой градиента использовали Чжан и соавторы
+\cite{zhang} при исследовании отсечения градиента. В работе
+\cite{vankov} из условия \eqref{eq:smooth} получена верхняя модель функции.
+Цель проекта~--- выяснить, как выбор параметров этой модели влияет
+на число шагов до заданной точности.
+
+\newpage
+\section{Верхняя оценка приращения функции}
+Зафиксируем $x\in\R^d$ и положим
+$g=\norm{\nabla f(x)}$, $A=L_0+L_1g$, $\varphi(t)=e^t-t-1$.
+Согласно лемме~2.5 из~\cite{vankov}, при $L_1>0$ для любого $s\in\R^d$
+справедливо неравенство
+\begin{equation}\label{eq:model}
+ f(x+s)\le f(x)+\inner{\nabla f(x)}{s}
+          +\frac{A}{L_1^2}\varphi(L_1\norm{s}).
+\end{equation}
+При $L_1\to0$ последнее слагаемое стремится к $L_0\norm{s}^2/2$.
+Таким образом, оценка \eqref{eq:model} обобщает квадратичную модель
+из лекции~10 \cite{gd}.
+
+При $g>0$ и фиксированной длине перемещения $r=\norm{s}$ минимум
+правой части \eqref{eq:model} достигается при $s=-r\nabla f(x)/g$.
+Поэтому достаточно минимизировать на $r\ge0$ функцию
+\[
+ m(r)=-gr+\frac{A}{L_1^2}\varphi(L_1r).
+\]
+Её производная $m'(r)=-g+A(e^{L_1r}-1)/L_1$ строго возрастает.
+Её нуль равен
+\begin{equation}\label{eq:length}
+ r^*=\frac{1}{L_1}\ln\left(1+\frac{L_1g}{L_0+L_1g}\right).
+\end{equation}
+
+\section{Градиентный метод}
+Обозначим $g_k=\norm{\nabla f(x_k)}$. Рассмотрим итерации
+\begin{equation}\label{eq:gm}
+ x_{k+1}=x_k-\eta_k\nabla f(x_k),\qquad k=0,1,\ldots
+\end{equation}
+Если $g_k=0$, точка стационарна и вычисления заканчиваются.
+В противном случае подстановка \eqref{eq:length} в равенство
+$\eta_k=r^*/g_k$ даёт логарифмический шаг из~\cite{vankov}
+\begin{equation}\label{eq:log}
+ \boxed{\displaystyle
+ \lstep_k=\frac{1}{L_1g_k}
+ \ln\left(1+\frac{L_1g_k}{L_0+L_1g_k}\right).}
+\end{equation}
+При $L_1=0<L_0$ полагаем $\lstep_k=1/L_0$. Авторы также рассматривают
+упрощённый шаг и шаг с отсечением \cite[формулы (3.5), (3.6)]{vankov}
+\begin{equation}\label{eq:alts}
+ \eta_k^{\mathrm{si}}=\frac{1}{L_0+\tfrac32L_1g_k},\qquad
+ \eta_k^{\mathrm{cl}}=\frac{1}{\max\{2L_0,3L_1g_k\}}.
+\end{equation}
+
+\smallskip
+\noindent\begin{minipage}{\linewidth}
+\small\hrule\smallskip
+\textbf{Алгоритм 3.1.} Градиентный метод с логарифмическим шагом
+\smallskip\hrule\smallskip
+\begin{tabular}{@{}r@{\quad}l@{}}
+1. & \textbf{Вход.} Начальная точка $x_0$, константы $L_0,L_1$, допуск $\varepsilon$, предел $N$.\\
+2. & \textbf{Для} $k=0,\ldots,N$ вычислить $f(x_k)$, $\nabla f(x_k)$ и $g_k$.\\
+3. & \quad Если $g_k=0$, достигнута точность $\varepsilon$ или $k=N$, вернуть $x_k$.\\
+4. & \quad Вычислить $\lstep_k$ по \eqref{eq:log} и положить $x_{k+1}=x_k-\lstep_k\nabla f(x_k)$.
+\end{tabular}
+\smallskip\hrule
+\end{minipage}
+
+\medskip
+В выпуклых задачах точность оцениваем по невязке
+$f(x_k)-\opt\le\varepsilon$. В общем случае проверяем стационарность по условию
+$g_k\le\varepsilon$. Каждое обновление требует одного вычисления градиента.
+
+\newpage
+\noindent\fig{1}{0.83}{Зависимость длины перемещения $\eta g$ от нормы градиента $g$
+при $L_0=L_1=1$. Горизонтальная ось логарифмическая.}\par
+\medskip
+При $L_0>0$ и $g_k\to0$ коэффициент $\lstep_k$ стремится к $1/L_0$.
+При $L_1>0$ и $g_k\to\infty$ длина перемещения $\lstep_k g_k$ стремится
+к $(\ln 2)/L_1$. Для двух схем \eqref{eq:alts} соответствующие пределы
+равны $2/(3L_1)$ и $1/(3L_1)$.
+
+\subsection{Оценки сходимости}
+Пусть $F_k=f(x_k)-\opt$, $R=\norm{x_0-x^*}$. Положим $a=1$ для первых
+двух правил и $a=1/2$ для отсечения. По лемме~B.1 из~\cite{vankov}
+\begin{equation}\label{eq:decrease}
+ F_k-F_{k+1}\ge a\psi(g_k),\qquad
+ \psi(t)=\frac{t^2}{2L_0+3L_1t}.
+\end{equation}
+
+\begin{theorem}[\cite{vankov}, теоремы 3.1 и 3.2]\label{th:main}
+Пусть функция $f$ удовлетворяет \eqref{eq:smooth}. Тогда для метода
+\eqref{eq:gm} с любым из трёх указанных шагов и фиксированной парой
+$\pair$ при $\varepsilon>0$ имеем
+\begin{equation}\label{eq:nonconvex}
+ K+1\ge\frac{2L_0F_0}{a\varepsilon^2}+\frac{3L_1F_0}{a\varepsilon}
+ \quad\Longrightarrow\quad \min_{0\le k\le K}g_k\le\varepsilon.
+\end{equation}
+Если $f$ выпукла, то при $0<\varepsilon\le F_0$
+\begin{equation}\label{eq:convex}
+ K\ge\frac{2L_0R^2}{a\varepsilon}
+       +\frac{3L_1R}{a}\ln\frac{F_0}{\varepsilon}
+ \quad\Longrightarrow\quad F_K\le\varepsilon.
+\end{equation}
+\end{theorem}
+
+Действительно, если $g_k>\varepsilon$ для всех $0\le k\le K$, то
+суммирование \eqref{eq:decrease} даёт $F_0>a(K+1)\psi(\varepsilon)$,
+что противоречит условию \eqref{eq:nonconvex}. Для вывода \eqref{eq:convex}
+авторы дополнительно используют невозрастание расстояний до $x^*$
+и оценку \mbox{$F_k\le\inner{\nabla f(x_k)}{x_k-x^*}\le Rg_k$}.
+
+\subsection{Методы сравнения}
+Для сравнения возьмём шаг $\eta_k=1/L$ из лекции~10 \cite[слайд~6]{gd}
+и шаг Поляка $\eta_k=F_k/g_k^2$ \cite[слайд~22]{weak}, \cite{polyak}.
+Для первого нужна граница кривизны $L$ на инвариантной области,
+для второго~--- значение $\opt$. По теореме~5.1 из~\cite{vankov} при выпуклой
+$f$ методу Поляка для $\min_{0\le k\le K} F_k\le\varepsilon$ достаточно
+$K+1\ge\max\{4L_0R^2/\varepsilon,(6L_1R)^2\}$.
+Единица работы~--- запрос пары $(f,\nabla f)$ \cite{intro}. С учётом последней
+проверки за $k$ обновлений каждая схема делает $k+1$ запросов.
+
+\newpage
+\section{Минимизация степенных функций}
+Повторим часть экспериментов из \cite[рис.~7.1 и 7.2]{vankov}.
+Рассмотрим функции $f_p(x)=\norm{x}^p/p$ при $p\in\{4,6,8\}$.
+Для опыта выбраны $d=16$ и $x_0=(2{,}5,\ldots,2{,}5)$. Тогда $x^*=0$,
+$\opt=0$ и $R=10$. При $r=\norm{x}$ имеем
+$\nabla f_p(x)=r^{p-2}x$ и $\norm{\nabla^2 f_p(x)}=(p-1)r^{p-2}$.
+Для любого $\lambda=L_1>0$ минимальное допустимое значение $L_0$
+равно \cite[пример 2.2]{vankov}
+\begin{equation}\label{eq:power}
+ L_0(\lambda)=\max_{r\ge0}\bigl\{(p-1)r^{p-2}-\lambda r^{p-1}\bigr\}
+        =\left(\frac{p-2}{\lambda}\right)^{p-2}.
+\end{equation}
+Для постоянного шага берём $L=(p-1)R^{p-2}$. Шар радиуса $R$ инвариантен,
+так как множитель $1-r^{p-2}/L$ на нём лежит в $[0,1]$.
+
+\medskip
+\noindent\fig{2}{1}{Невязка $F_k$ за 500 шагов. Для методов
+\eqref{eq:log} и \eqref{eq:alts} взято $L_1=1$. Значения ниже $10^{-8}$ не показаны.}
+\medskip
+
+Для шага Поляка $\eta_k=1/(p\norm{x_k}^{p-2})$, откуда
+$x_{k+1}=(1-1/p)x_k$ и $F_k=F_0(1-1/p)^{pk}$. При $p=4$
+для достижения $F_k\le10^{-4}$ ему потребовалось 15 шагов,
+логарифмическому правилу~--- 111, упрощённому~--- 112,
+отсечению~--- 221. При шаге $1/L$ за 500 итераций цель не достигнута.
+
+\medskip
+\noindent\begin{minipage}[t]{.496\linewidth}
+\vspace{0pt}
+\centering\includegraphics[page=3,width=\linewidth]{figures.pdf}
+\captionof{figure}{Метод \eqref{eq:log} при $p=6$ для пяти значений $\lambda=L_1$.}
+\end{minipage}\hfill
+\begin{minipage}[t]{.48\linewidth}
+\vspace{0pt}
+\centering\small\setlength{\tabcolsep}{3.0pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$\lambda$ & $L_0$ & $1$ & $10^{-2}$ & $10^{-4}$ & $10^{-6}$\\
+\midrule
+1 & 256   & 31  & 428 & --- & ---\\
+2 & 16    & 26  & 52  & --- & ---\\
+4 & 1     & 50  & 56  & 89  & ---\\
+8 & $1/16$ & 100 & 109 & 114 & 159\\
+16 & $1/256$ & 200 & 217 & 225 & 230\\
+\bottomrule
+\end{tabular*}
+\captionof{table}{Первый номер $k$ при $F_k\le\varepsilon$. Прочерк означает $k>500$.}
+\end{minipage}
+\medskip
+
+Для невязок $1$, $10^{-4}$ и $10^{-6}$ лучшие значения $\lambda$ на сетке
+равны соответственно $2$, $4$ и $8$. Рост $\lambda$ сокращает длину перемещения
+в начале спуска, но уменьшает $L_0$ и тем самым увеличивает
+коэффициент шага вблизи решения.
+
+\newpage
+\section{Выбор пары по норме градиента}\label{sec:own}
+Самостоятельная часть проекта состоит в следующей модификации
+метода \eqref{eq:log}. На каждой итерации будем выбирать допустимую пару
+по величине $g_k$. Рассмотрим задачу
+\begin{equation}\label{eq:weighted}
+ \min_{x\in\R^d} f(x),\qquad f(x)=\frac14\sum_{i=1}^{d}w_i x_i^4,
+ \qquad w_i>0.
+\end{equation}
+Здесь $x^*=0$, $\opt=0$. Положим $W=\max_i w_i$ и
+$S=\sum_{i=1}^d w_i^{-1}$. В этом примере направление градиента
+в общем случае изменяется от шага к шагу.
+
+\subsection{Правило пересчёта}
+Компоненты градиента равны $w_i x_i^3$, а гессиан диагонален
+с элементами $3w_i x_i^2$. Для $\lambda>0$ максимум
+$3t^2-\lambda t^3$ на $t\ge0$ равен $4/\lambda^2$.
+Поэтому при каждом $i$ справедлива оценка
+\[
+ 3w_i x_i^2\le\frac{4w_i}{\lambda^2}+\lambda w_i|x_i|^3
+      \le\frac{4W}{\lambda^2}+\lambda\norm{\nabla f(x)}.
+\]
+Следовательно, любая пара $(4W/\lambda^2,\lambda)$ допустима на всём
+пространстве. При \mbox{$g_k>0$} минимизируем по $\lambda$ коэффициент
+$A=4W/\lambda^2+\lambda g_k$ из~\eqref{eq:model}. Из равенства
+$-8W/\lambda^3+g_k=0$ получаем
+\begin{equation}\label{eq:update}
+ L_{1,k}=2(W/g_k)^{1/3},\qquad
+ L_{0,k}=W^{1/3}g_k^{2/3},\qquad
+ \eta_k=\frac{\ln(5/3)}{2W^{1/3}g_k^{2/3}}.
+\end{equation}
+Последнее равенство следует из \eqref{eq:log}, так как $L_{1,k}g_k=2L_{0,k}$.
+Для вычисления шага достаточно знать $W$ и $g_k$. Минимизация
+коэффициента $A$ сама по себе не гарантирует оптимальности шага
+среди всех допустимых пар.
+
+\begin{prop}\label{prop:own}
+Для функции \eqref{eq:weighted} итерации \eqref{eq:gm} с шагом
+\eqref{eq:update} удовлетворяют оценке
+\begin{equation}\label{eq:rate}
+ f(x_k)\le q^k f(x_0),\qquad q=1-\frac{1}{2(WS)^{1/3}}<1.
+\end{equation}
+\end{prop}
+\begin{proof}
+Если $g_k=0$, то $x_k=0$. Иначе выбранная на шаге $k$ пара
+удовлетворяет \eqref{eq:smooth} при всех $x$. Из одношагового
+неравенства \eqref{eq:decrease} при $a=1$ следует
+\[
+ f(x_k)-f(x_{k+1})\ge
+ \frac{g_k^2}{2L_{0,k}+3L_{1,k}g_k}=\frac{g_k^{4/3}}{8W^{1/3}}.
+\]
+Положим $b_i=|w_i x_i^3|$. По неравенству Гёльдера с показателями $3/2$ и $3$
+\[
+ 4f(x)=\sum_{i=1}^d(b_i^2)^{2/3}w_i^{-1/3}
+ \le\left(\sum_{i=1}^d b_i^2\right)^{2/3}S^{1/3}
+ =\norm{\nabla f(x)}^{4/3}S^{1/3}.
+\]
+Подстановка при $x=x_k$ даёт $f(x_{k+1})\le qf(x_k)$.
+Так как $WS\ge d\ge1$, имеем $0<q<1$. Остаётся применить индукцию.
+\end{proof}
+
+\newpage
+\subsection{Численная проверка}
+Возьмём $d=32$. Веса $w_i=\rho^{(i-1)/(d-1)}$ образуют геометрическую
+прогрессию от 1 до $\rho$, где $\rho\in\{1,16,256\}$. Для каждого
+набора весов используем одни и те же 12 начальных точек на сфере
+радиуса 4. Точки получены нормировкой стандартных гауссовских
+векторов с начальным состоянием генератора 2410108.
+Критерий остановки имеет вид $F_k\le\varepsilon=10^{-6}F_0$.
+Предельное число обновлений равно 5000.
+
+Для постоянного шага берём $L=3\max_i w_i x_{0,i}^2$.
+Если $|x_i|\le |x_{0,i}|$, то $1-w_i x_i^2/L\in[2/3,1]$. Таким образом,
+координаты по модулю не растут и $L$ ограничивает кривизну вдоль всей траектории.
+
+Сравним \eqref{eq:update} с тремя вариантами фиксированной пары.
+В первом полагаем $L_1=1$. Во втором выбираем $\lambda=L_1$,
+минимизируя правую часть оценки \eqref{eq:convex} при $L_0=4W/\lambda^2$,
+$a=1$. Дифференцирование по $\lambda$ даёт
+\begin{equation}\label{eq:choice}
+ \lambda_{\mathrm{th}}=\left(\frac{16WR}{3\varepsilon\ln(F_0/\varepsilon)}\right)^{1/3}.
+\end{equation}
+В третьем варианте для каждого старта выбираем лучший результат
+по сетке $L_1\in\{2^j:0\le j\le8,\ j\in\mathbb Z\}$. Стоимость остальных
+восьми запусков при таком сравнении не учитывается.
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\captionof{table}{Медиана числа шагов до достижения цели.
+В скобках указано число успешных запусков из 12.}\label{tab:quart}
+\centering\small
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Метод & $\rho=1$ & $\rho=16$ & $\rho=256$\\
+\midrule
+Постоянный шаг $1/L$ & 4162 (9) & $>5000$ (0) & $>5000$ (0)\\
+Шаг \eqref{eq:log}, $L_1=1$ & 2346,5 (12) & $>5000$ (0) & $>5000$ (0)\\
+Выбор по \eqref{eq:choice} & 393,5 (12) & 591,5 (12) & 804,5 (12)\\
+Лучший на сетке & 83 (12) & 135 (12) & 244 (12)\\
+Пересчёт пары \eqref{eq:update} & 37 (12) & 61,5 (12) & 105 (12)\\
+Шаг Поляка & 13 (12) & 13 (12) & 13 (12)\\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\medskip
+\noindent\fig{4}{.91}{Слева показан первый старт, справа~--- медиана и размах
+по 12 стартам. По оси абсцисс слева использована шкала $\log_{10}(k+1)$.}
+\medskip
+
+При $\rho=256$ медиана числа шагов равна 105 для \eqref{eq:update} и 244 для лучшей
+пары на сетке. Медиана затрат на перебор~--- $16\,329{,}5$ запроса.
+При известном $\opt$ метод Поляка во всех 36 опытах сделал 13 шагов.
+
+\newpage
+\section{Невыпуклая задача с седловой точкой}
+Рассмотрим пример из лекции \cite[слайд~20]{weak}. Добавим к целевой
+функции $1/4$, чтобы получить $\opt=0$ без изменения градиента.
+Тогда
+\begin{equation}\label{eq:well}
+ f(u,v)=\frac{u^2}{2}+\frac{(v^2-1)^2}{4},\qquad
+ \nabla f(u,v)=\begin{pmatrix}u\\v^3-v\end{pmatrix}.
+\end{equation}
+Гессиан равен $\operatorname{diag}(1,3v^2-1)$. В точках $(0,\pm1)$
+достигается минимум. Начало координат~--- седло с невязкой $1/4$ и собственными
+значениями гессиана $\pm1$.
+
+При $|v|\le1$ норма гессиана не превосходит 2. При $|v|>1$ имеем
+\[
+ 3v^2-1=2+3(v^2-1)\le2+3|v^3-v|\le2+3\norm{\nabla f(u,v)}.
+\]
+Следовательно, для метода \eqref{eq:log} можно взять $(L_0,L_1)=(2,3)$.
+
+Для постоянного шага положим $B=\max\{1,|v_0|\}$ и $L=3B^2-1$.
+Полоса $|v|\le B$ инвариантна, поскольку отображение
+$T(v)=v-(v^3-v)/L$ нечётно, $T'(v)\ge0$ на $[-B,B]$ и $T(B)\le B$.
+В этой полосе $\norm{\nabla^2 f}\le L$.
+
+Из точки $(1,v_0)$ выполним до 6000 шагов с критерием остановки
+$g_k\le10^{-6}$. Теорема~5.1 из~\cite{vankov} о шаге Поляка требует выпуклости,
+поэтому здесь сравниваем два других метода.
+
+\medskip
+\noindent\fig{5}{.92}{Слева $v_0=0$ и $v_0=\pm10^{-3}$, кружком отмечено седло,
+точками~--- минимумы. Справа $v_0=10$, по горизонтали~--- шкала $\log_{10}(k+1)$.}
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\captionof{table}{Число шагов до $g_k\le10^{-6}$ и предельная точка обоих методов.}\label{tab:two}
+\centering\small
+\begin{tabular*}{.93\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+$v_0$ & Шаг \eqref{eq:log} & Шаг $1/L$ & Предельная точка\\
+\midrule
+$0$          & 26 & 20   & $(0,0)$\\
+$10^{-3}$    & 31 & 21   & $(0,1)$\\
+$-10^{-3}$   & 31 & 21   & $(0,-1)$\\
+$1$          & 26 & 20   & $(0,1)$\\
+$2$          & 28 & 145  & $(0,1)$\\
+$5$          & 41 & 1016 & $(0,1)$\\
+$10$         & 63 & 4124 & $(0,1)$\\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\medskip
+При $v_0=0$ вторая компонента градиента всегда равна нулю.
+Обе схемы останавливаются вблизи седла с $F_k\approx0{,}25$.
+При $v_0=\pm10^{-3}$ траектории сходятся к разным минимумам.
+
+\newpage
+Для постоянного шага $u_k=(1-1/L)^k$. Из $g_k\ge |u_k|$
+следует необходимое условие остановки
+\begin{equation}\label{eq:lower}
+ k\ge\left\lceil\frac{\ln(10^{-6})}{\ln(1-1/L)}\right\rceil.
+\end{equation}
+При $v_0=10$ имеем $L=299$. Нижняя граница \eqref{eq:lower} равна
+4124 и совпадает с числом выполненных шагов. В методе \eqref{eq:log}
+при уменьшении градиента коэффициент шага растёт до $1/2$.
+Из той же точки ему потребовалось 63 шага. При $v_0=1$
+постоянный шаг уже равен $1/2$ с первой итерации.
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\captionof{table}{Медианы времени девяти запусков после прогрева, мс.}\label{tab:timing}
+\centering\small
+\begin{tabular*}{.82\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+$v_0$ & $t_{\log}$, шаг \eqref{eq:log} & $t_{L}$, шаг $1/L$ & $t_{L}/t_{\log}$\\
+\midrule
+1  & 0,073 & 0,056  & 0,76\\
+2  & 0,079 & 0,375  & 4,78\\
+5  & 0,118 & 2,716  & 23,11\\
+10 & 0,171 & 10,259 & 59,94\\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\medskip
+Порядок запуска методов чередовался. Время учитывает запись траектории
+и зависит от нагрузки. Расчёты выполнены в \textit{gradient\_methods.ipynb}
+на macOS arm64 с Python~3.12.16 и NumPy~2.3.5.
+
+\section{Заключение}
+При большой начальной кривизне логарифмический шаг позволил сократить
+число обращений к оракулу с 4125 до 64. При старте из $(1,1)$ постоянный
+шаг оказался быстрее. Пример с седлом показывает, что малая норма
+градиента не гарантирует близости к минимуму.
+
+Для взвешенной суммы четвёртых степеней в разделе~\ref{sec:own} выведено
+правило \eqref{eq:update} и доказана оценка \eqref{eq:rate}.
+Во всех 36 опытах пересчёт пары потребовал меньше шагов, чем лучшая
+фиксированная пара на выбранной сетке. При известном $\opt$ на этих
+задачах быстрее всего сходился метод Поляка.
+
+\begingroup\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{2pt}
+\bibitem{vankov} D. Vankov, A. Rodomanov, A. Nedich, L. Sankar, S. U. Stich.
+\textit{Optimizing $(L_0,L_1)$-Smooth Functions by Gradient Methods.}
+\href{https://arxiv.org/abs/2410.10800v3}{arXiv:2410.10800v3}, 2025.
+\bibitem{intro} Ф.~С.~Стонякин. Введение и план курса. Лекция~1, 12.02.2026. Слайды 6--8.
+\bibitem{gd} Ф.~С.~Стонякин. Градиентные методы для решения задач минимизации
+слабо $\alpha$-квазивыпуклых функций. Лекция~10, 09.04.2026. Слайды 6--7.
+\bibitem{weak} Ф.~С.~Стонякин. Слабо выпуклые задачи. Острый минимум и субградиентный
+метод с шагом Б.~Т.~Поляка. Лекция от 23.04.2026. Слайды 20, 22--24.
+\bibitem{polyak} Б.~Т.~Поляк. \href{https://www.mathnet.ru/ru/zvmmf7159}{Минимизация негладких функционалов.}
+\textit{Ж. вычисл. матем. и матем. физ.} 1969. Т.~9, №~3. С.~509--521.
+\bibitem{zhang} J. Zhang, T. He, S. Sra, A. Jadbabaie.
+\href{https://openreview.net/pdf?id=BJgnXpVYwS}{\textit{Why Gradient Clipping Accelerates Training: A Theoretical Justification for Adaptivity.}} ICLR, 2020.
+\end{thebibliography}
+\endgroup
+\end{document}
